@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Block private account, login, admin, and backend API paths from indexing
+Disallow: /api/
+Disallow: /admin
+Disallow: /auth
+Disallow: /account
+
+Sitemap: https://aicalculatory.vercel.app/sitemap.xml

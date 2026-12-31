@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build outputs & cache
+dist/
+*.tsbuildinfo
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Runtime auth database & private payment screenshots
+server/data/
+server/uploads/
+
+# Logs & OS files
+*.log
+.DS_Store

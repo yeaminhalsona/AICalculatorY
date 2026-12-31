@@ -1,0 +1,17 @@
+{
+  "name": "AI Calculator Y",
+  "short_name": "Calc Y",
+  "description": "All Calculations in One Place.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060918",
+  "theme_color": "#FF9933",
+  "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

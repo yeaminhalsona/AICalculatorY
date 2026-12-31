@@ -1,0 +1,438 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Premium High-Contrast Light Mode Tokens (Indian Tricolour Inspired) */
+    --brand-saffron: #ff8a24;
+    --brand-white: #ffffff;
+    --brand-green: #138a45;
+    --brand-green-deep: #087443;
+    --brand-navy: #172033;
+
+    --bg-app: #f5f7fa;
+    --bg-sidebar: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-surface-elevated: #ffffff;
+    --bg-input: #f8fafc;
+    --border-subtle: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text-primary: #172033;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-primary: #138a45;
+    --accent-secondary: #087443;
+    --accent-blue: #0284c7;
+    --glass-shadow: 0 4px 20px -2px rgba(23, 32, 51, 0.06), 0 1px 3px rgba(23, 32, 51, 0.04);
+    --glow-accent: 0 8px 28px -6px rgba(19, 138, 69, 0.14);
+  }
+
+  .dark {
+    /* Premium Dark Navy Theme Tokens */
+    --bg-app: #060918;
+    --bg-sidebar: rgba(10, 15, 34, 0.86);
+    --bg-surface: rgba(15, 23, 48, 0.68);
+    --bg-surface-elevated: rgba(20, 30, 62, 0.88);
+    --bg-input: rgba(9, 14, 32, 0.85);
+    --border-subtle: rgba(148, 163, 184, 0.12);
+    --border-strong: rgba(148, 163, 184, 0.22);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    /* Indian Tricolour Accent Tokens */
+    --brand-saffron: #ff9933;
+    --brand-white: #ffffff;
+    --brand-green: #138808;
+    --brand-navy: #060918;
+    --accent-primary: #ff9933;
+    --accent-secondary: #138808;
+    --accent-blue: #38bdf8;
+    --glass-shadow: 0 18px 45px -15px rgba(0, 0, 0, 0.6);
+    --glow-accent: 0 0 36px rgba(255, 153, 51, 0.22);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Ambient gradient mesh background */
+.app-backdrop {
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(ellipse 65% 42% at 10% 0%, rgba(255, 138, 36, 0.08), transparent 58%),
+    radial-gradient(ellipse 65% 42% at 92% 0%, rgba(19, 138, 69, 0.08), transparent 58%);
+}
+
+.dark .app-backdrop {
+  background-image:
+    radial-gradient(ellipse 80% 55% at 12% -5%, rgba(124, 58, 237, 0.22), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 90% 5%, rgba(59, 130, 246, 0.18), transparent 55%),
+    radial-gradient(ellipse 55% 40% at 50% 105%, rgba(56, 189, 248, 0.10), transparent 60%);
+}
+
+.glass-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-panel-elevated {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-sidebar {
+  background: var(--bg-sidebar);
+  border-color: var(--border-subtle);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.accent-gradient {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 42%, #138808 100%);
+}
+
+.tricolour-gradient {
+  background: linear-gradient(90deg, #ff9933 0%, #ffffff 50%, #138808 100%);
+}
+
+.tricolour-text {
+  background: linear-gradient(135deg, #ff9933 0%, #f8fafc 50%, #22c55e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tricolour-glow {
+  box-shadow:
+    -4px 0 18px rgba(255, 153, 51, 0.28),
+    4px 0 18px rgba(19, 136, 8, 0.28);
+}
+
+.accent-gradient-text {
+  background: linear-gradient(135deg, #ffb366 0%, #f8fafc 48%, #4ade80 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.light-accent-text {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glow-ring {
+  box-shadow: var(--glow-accent);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Calc button tactile feel */
+.calc-key {
+  transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.calc-key:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* CalcFusion AI Markdown & KaTeX Typography */
+.ai-markdown p {
+  margin-bottom: 0.65rem;
+}
+.ai-markdown p:last-child {
+  margin-bottom: 0;
+}
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3 {
+  font-weight: 700;
+  margin-top: 0.85rem;
+  margin-bottom: 0.4rem;
+  color: var(--text-primary);
+}
+.ai-markdown ul,
+.ai-markdown ol {
+  margin: 0.45rem 0 0.65rem 1.25rem;
+}
+.ai-markdown ul {
+  list-style-type: disc;
+}
+.ai-markdown ol {
+  list-style-type: decimal;
+}
+.ai-markdown li {
+  margin-bottom: 0.25rem;
+}
+.ai-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgba(148, 163, 184, 0.14);
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.35rem;
+}
+.ai-markdown pre {
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  margin: 0.6rem 0;
+}
+.ai-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+.ai-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.75rem 1rem;
+  margin: 0.65rem 0;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  max-width: 100%;
+}
+.ai-markdown .katex {
+  font-size: 1.03em;
+  color: var(--text-primary);
+}
+.ai-markdown .katex-error {
+  color: var(--text-primary) !important;
+  background: rgba(245, 158, 11, 0.12);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.35rem;
+}
+html:not(.dark) .ai-markdown .katex-display {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  box-shadow: inset 0 1px 2px rgba(23, 32, 51, 0.03);
+}
+html:not(.dark) .ai-markdown .katex {
+  color: #172033;
+}
+.ai-markdown blockquote {
+  border-left: 3px solid var(--accent-secondary);
+  padding-left: 0.75rem;
+  margin: 0.55rem 0;
+  color: var(--text-secondary);
+}
+
+/* =========================================================================
+   HIGH-CONTRAST LIGHT MODE REFINEMENTS (Dark Mode remains 100% untouched)
+   ========================================================================= */
+html:not(.dark) .glass-panel,
+html:not(.dark) .glass-panel-elevated {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 4px 20px -2px rgba(23, 32, 51, 0.06), 0 1px 3px rgba(23, 32, 51, 0.04);
+}
+
+html:not(.dark) .glass-sidebar {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 3px rgba(23, 32, 51, 0.04);
+}
+
+/* Solid readable primary button gradient in Light Mode (Deep Green) */
+html:not(.dark) .accent-gradient {
+  background: linear-gradient(135deg, #138a45 0%, #087443 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px -2px rgba(19, 138, 69, 0.3);
+}
+
+/* Crisp readable brand/headline gradients in Light Mode (NO white fade!) */
+html:not(.dark) .accent-gradient-text {
+  background: linear-gradient(135deg, #087443 0%, #138a45 55%, #ea580c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html:not(.dark) .tricolour-text {
+  background: linear-gradient(135deg, #ea580c 0%, #138a45 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html:not(.dark) .tricolour-glow {
+  box-shadow: 0 4px 14px -2px rgba(255, 138, 36, 0.22), 0 2px 10px -2px rgba(19, 138, 69, 0.18);
+}
+
+/* Ensure subtle translucent white surfaces become crisp light slate on white cards */
+html:not(.dark) [class~="bg-white/5"],
+html:not(.dark) [class~="bg-white/[0.02]"],
+html:not(.dark) [class~="bg-white/[0.025]"],
+html:not(.dark) [class~="bg-white/[0.03]"],
+html:not(.dark) [class~="bg-white/[0.04]"] {
+  background-color: #f8fafc;
+}
+
+html:not(.dark) [class~="hover:bg-white/5"]:hover,
+html:not(.dark) [class~="hover:bg-white/10"]:hover,
+html:not(.dark) [class~="hover:bg-white/[0.09]"]:hover {
+  background-color: #f1f5f9;
+}
+
+html:not(.dark) [class~="bg-white/10"] {
+  background-color: #eef2f6;
+}
+
+/* High-contrast accessible accent text in Light Mode */
+html:not(.dark) .text-violet-300,
+html:not(.dark) .text-violet-400 {
+  color: #087443;
+}
+
+html:not(.dark) .text-indigo-300,
+html:not(.dark) .text-indigo-400 {
+  color: #1e3a8a;
+}
+
+html:not(.dark) .text-emerald-300,
+html:not(.dark) .text-emerald-400 {
+  color: #087443;
+}
+
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-400,
+html:not(.dark) .text-orange-300,
+html:not(.dark) .text-orange-400 {
+  color: #c2410c;
+}
+
+html:not(.dark) .text-sky-300,
+html:not(.dark) .text-sky-400 {
+  color: #0369a1;
+}
+
+html:not(.dark) .text-rose-300,
+html:not(.dark) .text-rose-400 {
+  color: #be123c;
+}
+
+/* Make active badges & tinted containers crisp and readable */
+html:not(.dark) [class*="bg-emerald-500/15"],
+html:not(.dark) [class*="bg-emerald-500/12"],
+html:not(.dark) [class*="bg-emerald-500/10"] {
+  background-color: #eaf6ee;
+  border-color: #bbf7d0;
+}
+
+html:not(.dark) [class*="bg-violet-500/15"],
+html:not(.dark) [class*="bg-violet-500/12"],
+html:not(.dark) [class*="bg-violet-500/10"] {
+  background-color: #eef7f1;
+}
+
+html:not(.dark) [class*="bg-amber-500/10"],
+html:not(.dark) [class*="bg-orange-500/12"] {
+  background-color: #fff7ed;
+}
+
+html:not(.dark) [class*="bg-rose-500/10"],
+html:not(.dark) [class*="bg-rose-500/12"] {
+  background-color: #fff1f2;
+}
+
+html:not(.dark) [class*="border-white/10"],
+html:not(.dark) [class*="border-white/15"] {
+  border-color: #e2e8f0;
+}
+
+/* Active sidebar item in Light Mode: clean subtle green fill + deep green text/icon */
+html:not(.dark) aside nav button[class*="ring-violet-500/35"] {
+  background: #eaf6ee;
+  color: #087443;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(19, 138, 69, 0.25);
+}
+
+html:not(.dark) aside nav button[class*="ring-violet-500/35"] svg {
+  color: #138a45;
+}
+
+/* Form inputs & selects: crisp borders and dark text in Light Mode */
+html:not(.dark) input,
+html:not(.dark) select,
+html:not(.dark) textarea {
+  color: #172033;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #64748b;
+}
+
+/* Markdown code blocks in Light Mode */
+html:not(.dark) .ai-markdown pre {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #172033;
+}
+
+html:not(.dark) .ai-markdown code {
+  background: #eef2f6;
+  color: #0f172a;
+}
+
+/* Calculator equals button and key contrast in Light Mode */
+html:not(.dark) .calc-key {
+  font-weight: 600;
+}
