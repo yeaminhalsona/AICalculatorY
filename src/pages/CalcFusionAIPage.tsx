@@ -11,14 +11,24 @@ import {
   FlaskConical,
   History,
   MessageSquare,
+  Mic,
   Plus,
   Send,
   Sparkles,
+  Square,
   Trash2,
   TrendingUp,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
+import {
+  isNativeAndroidVoice,
+  languageToBcp47,
+  stripMarkdownForSpeech,
+  VoiceBridge,
+} from '../android/voiceBridge';
 import {
   createNewConversation,
   deriveConversationTitle,
@@ -60,14 +70,21 @@ export function CalcFusionAIPage({
   androidScreenContext = null,
   onClose,
   onRefreshContext,
+  enableVoice = false,
 }: {
   hideExamples?: boolean;
   androidScreenContext?: ScreenContextSnapshot | null;
   onClose?: () => void;
   onRefreshContext?: () => ScreenContextSnapshot;
+  enableVoice?: boolean;
 } = {}) {
   const { copyWithFeedback } = useAppState();
   const [aiLanguage, setAiLanguage] = useState<AILanguage>('English');
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const preVoiceInputRef = useRef('');
 
   const [conversations, setConversations] = useState<AIConversation[]>(() => {
     const saved = loadAIConversations();
@@ -120,6 +137,123 @@ export function CalcFusionAIPage({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConversation?.messages.length, isSending]);
+
+  // Native Android VoiceBridge event listeners & clean teardown on unmount
+  useEffect(() => {
+    if (!enableVoice || !isNativeAndroidVoice()) return;
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    let cancelled = false;
+
+    const bind = async () => {
+      const h1 = await VoiceBridge.addListener('speechResult', (data) => {
+        if (cancelled) return;
+        const prefix = preVoiceInputRef.current.trim();
+        const combined = prefix ? `${prefix} ${data.text}` : data.text;
+        setInput(combined);
+        if (data.isFinal) {
+          setIsListening(false);
+          setVoiceError(null);
+          textareaRef.current?.focus();
+        }
+      });
+      const h2 = await VoiceBridge.addListener('speechError', (data) => {
+        if (cancelled) return;
+        setIsListening(false);
+        setVoiceError(data.message || 'Voice recognition failed.');
+      });
+      const h3 = await VoiceBridge.addListener('speechState', (data) => {
+        if (cancelled) return;
+        setIsListening(Boolean(data.listening));
+      });
+      const h4 = await VoiceBridge.addListener('ttsDone', () => {
+        if (cancelled) return;
+        setSpeakingId(null);
+      });
+      const h5 = await VoiceBridge.addListener('ttsError', (data) => {
+        if (cancelled) return;
+        setSpeakingId(null);
+        setVoiceError(data.message || 'Voice output unavailable.');
+      });
+      handles.push(h1, h2, h3, h4, h5);
+    };
+
+    void bind();
+
+    return () => {
+      cancelled = true;
+      void VoiceBridge.cancelListening().catch(() => undefined);
+      void VoiceBridge.stopSpeaking().catch(() => undefined);
+      for (const h of handles) {
+        void h.remove().catch(() => undefined);
+      }
+    };
+  }, [enableVoice]);
+
+  const handleStartVoice = async () => {
+    if (!enableVoice) return;
+    setVoiceError(null);
+    if (!isNativeAndroidVoice()) {
+      setVoiceError('Native Android voice input is available inside the Android app.');
+      return;
+    }
+    try {
+      preVoiceInputRef.current = input;
+      await VoiceBridge.startListening({ language: languageToBcp47(aiLanguage) });
+      setIsListening(true);
+    } catch (err) {
+      setIsListening(false);
+      setVoiceError(
+        err instanceof Error
+          ? err.message
+          : 'Microphone permission denied or speech recognition unavailable.',
+      );
+    }
+  };
+
+  const handleStopVoice = async () => {
+    try {
+      await VoiceBridge.stopListening();
+    } catch {
+      // ignore
+    }
+    setIsListening(false);
+  };
+
+  const handleCancelVoice = async () => {
+    try {
+      await VoiceBridge.cancelListening();
+    } catch {
+      // ignore
+    }
+    setInput(preVoiceInputRef.current);
+    setIsListening(false);
+    setVoiceError(null);
+  };
+
+  const handleToggleSpeak = async (id: string, text: string) => {
+    if (!enableVoice) return;
+    setVoiceError(null);
+    if (!isNativeAndroidVoice()) {
+      setVoiceError('Native Android voice output is available inside the Android app.');
+      return;
+    }
+    if (speakingId === id) {
+      await VoiceBridge.stopSpeaking().catch(() => undefined);
+      setSpeakingId(null);
+      return;
+    }
+    const clean = stripMarkdownForSpeech(text);
+    if (!clean) return;
+    try {
+      setSpeakingId(id);
+      await VoiceBridge.speak({ text: clean, language: languageToBcp47(aiLanguage) });
+    } catch (err) {
+      setSpeakingId(null);
+      setVoiceError(
+        err instanceof Error ? err.message : 'Text-to-Speech engine is unavailable.',
+      );
+    }
+  };
 
   const handleNewChat = () => {
     const existingEmpty = conversations.find((c) => c.messages.length === 0);
@@ -250,6 +384,9 @@ export function CalcFusionAIPage({
             : c,
         ),
       );
+      if (enableVoice && autoSpeak) {
+        void handleToggleSpeak(aiMsg.id, aiMsg.text);
+      }
     } catch (err) {
       const errText =
         err instanceof Error ? err.message : 'Something went wrong while calling Gemini API.';
@@ -320,6 +457,9 @@ export function CalcFusionAIPage({
             : c,
         ),
       );
+      if (enableVoice && autoSpeak) {
+        void handleToggleSpeak(aiMsg.id, aiMsg.text);
+      }
     } catch (err) {
       const errText =
         err instanceof Error ? err.message : 'Something went wrong while calling Gemini API.';
@@ -552,6 +692,21 @@ export function CalcFusionAIPage({
                   {lang === 'English' ? 'EN' : lang === 'Bengali' ? 'বাংলা' : 'हिन्दी'}
                 </button>
               ))}
+              {enableVoice && (
+                <button
+                  type="button"
+                  onClick={() => setAutoSpeak((v) => !v)}
+                  title={autoSpeak ? 'Auto-read responses: ON' : 'Auto-read responses: OFF'}
+                  aria-label="Toggle auto-read AI responses"
+                  className={`ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-lg transition ${
+                    autoSpeak
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white/10 text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {autoSpeak ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -636,7 +791,31 @@ export function CalcFusionAIPage({
                       )}
 
                       {!isUser && !msg.isError && (
-                        <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-2">
+                        <div className="mt-2.5 flex items-center justify-end gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+                          {enableVoice && (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleSpeak(msg.id, msg.text)}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                                speakingId === msg.id
+                                  ? 'bg-emerald-500/20 text-emerald-400'
+                                  : 'text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]'
+                              }`}
+                              aria-label={speakingId === msg.id ? 'Stop speaking' : 'Read response aloud'}
+                            >
+                              {speakingId === msg.id ? (
+                                <>
+                                  <Square className="h-3 w-3 fill-current" />
+                                  Stop
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 className="h-3.5 w-3.5" />
+                                  Listen
+                                </>
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => void handleCopy(msg.id, msg.text)}
@@ -687,6 +866,54 @@ export function CalcFusionAIPage({
 
         {/* Bottom Composer */}
         <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 sm:p-4">
+          {/* Voice Listening Status Bar */}
+          <AnimatePresence>
+            {enableVoice && isListening && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-400"
+              >
+                <div className="flex items-center gap-2 font-semibold">
+                  <span className="h-2.5 w-2.5 animate-ping rounded-full bg-rose-500" />
+                  <span>Listening in {aiLanguage}...</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleStopVoice()}
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                  >
+                    Stop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelVoice()}
+                    className="rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Friendly Voice Error Banner */}
+          {enableVoice && voiceError && (
+            <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-400">
+              <span>{voiceError}</span>
+              <button
+                type="button"
+                onClick={() => setVoiceError(null)}
+                aria-label="Dismiss voice message"
+                className="shrink-0 p-0.5 opacity-80 hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -712,6 +939,22 @@ export function CalcFusionAIPage({
               }
               className="max-h-36 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
+            {enableVoice && (
+              <button
+                type="button"
+                disabled={isSending}
+                onClick={() => void (isListening ? handleStopVoice() : handleStartVoice())}
+                aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                title={isListening ? 'Stop listening' : `Speak in ${aiLanguage}`}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition disabled:opacity-40 ${
+                  isListening
+                    ? 'animate-pulse border-rose-500 bg-rose-500 text-white shadow-lg shadow-rose-500/30'
+                    : 'border-[var(--border-subtle)] bg-white/10 text-[var(--text-primary)] hover:border-[#FF9933]/50 hover:text-[#FF9933]'
+                }`}
+              >
+                {isListening ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
+              </button>
+            )}
             <button
               type="submit"
               disabled={!input.trim() || isSending}

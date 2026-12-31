@@ -441,6 +441,7 @@ export function AndroidAppShell() {
             <div className="min-h-0 flex-1">
               <CalcFusionAIPage
                 hideExamples
+                enableVoice
                 androidScreenContext={capturedContext}
                 onRefreshContext={captureCurrentScreenContext}
                 onClose={() => setAiOpen(false)}
