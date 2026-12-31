@@ -54,7 +54,11 @@ const STARTER_PROMPTS = [
   },
 ];
 
-export function CalcFusionAIPage() {
+export function CalcFusionAIPage({
+  hideExamples = false,
+}: {
+  hideExamples?: boolean;
+} = {}) {
   const { copyWithFeedback } = useAppState();
 
   const [conversations, setConversations] = useState<AIConversation[]>(() => {
@@ -403,27 +407,29 @@ export function CalcFusionAIPage() {
                 Ask general questions, solve math step-by-step with LaTeX equations, or break down science and finance concepts.
               </p>
 
-              <div className="mt-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
-                {STARTER_PROMPTS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => void handleSend(item.prompt)}
-                      className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] p-4 text-left transition hover:border-violet-500/40 hover:bg-violet-500/10"
-                    >
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-                        <Icon className="h-4 w-4 text-violet-400" />
-                        {item.label}
-                      </div>
-                      <p className="mt-1.5 line-clamp-2 text-[11.5px] text-[var(--text-secondary)]">
-                        {item.prompt}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+              {!hideExamples && (
+                <div className="mt-6 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                  {STARTER_PROMPTS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => void handleSend(item.prompt)}
+                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] p-4 text-left transition hover:border-violet-500/40 hover:bg-violet-500/10"
+                      >
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                          <Icon className="h-4 w-4 text-violet-400" />
+                          {item.label}
+                        </div>
+                        <p className="mt-1.5 line-clamp-2 text-[11.5px] text-[var(--text-secondary)]">
+                          {item.prompt}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             <div className="mx-auto max-w-3xl space-y-5">
@@ -536,7 +542,11 @@ export function CalcFusionAIPage() {
                   void handleSend();
                 }
               }}
-              placeholder="Ask AI Calculator Y AI anything (Enter to send, Shift+Enter for new line)..."
+              placeholder={
+                hideExamples
+                  ? 'Ask me anything or explain your question...'
+                  : 'Ask AI Calculator Y AI anything (Enter to send, Shift+Enter for new line)...'
+              }
               className="max-h-36 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
             <button

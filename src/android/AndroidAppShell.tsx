@@ -17,6 +17,7 @@ import {
   History,
   Info,
   LayoutGrid,
+  Moon,
   MoreVertical,
   Receipt,
   Search,
@@ -24,6 +25,7 @@ import {
   Sigma,
   Sparkles,
   Star,
+  Sun,
   TrendingUp,
   User,
   X,
@@ -86,8 +88,9 @@ function hapticTap() {
 }
 
 export function AndroidAppShell() {
-  const { addHistory, preferences } = useAppState();
+  const { addHistory, preferences, toggleTheme } = useAppState();
   const { user } = useAuth();
+  const isDark = preferences.theme === 'dark';
 
   const [view, setView] = useState<AndroidView>('calc');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -217,7 +220,7 @@ export function AndroidAppShell() {
       case 'education': return <EducationPage />;
       case 'business': return <BusinessPage />;
       case 'automobile': return <AutomobilePage />;
-      case 'ai': return <CalcFusionAIPage />;
+      case 'ai': return <CalcFusionAIPage hideExamples />;
       case 'auth': return <AuthPage />;
       case 'favorites': return <FavoritesPage />;
       case 'history': return <HistoryPage />;
@@ -227,51 +230,90 @@ export function AndroidAppShell() {
     }
   };
 
-  // Pure black Google Calculator-inspired Home Screen
+  // Google Calculator-inspired Home Screen (Pure Black Dark Mode + Indian Tricolour Light Mode)
   if (view === 'calc') {
     const circleBase =
-      'flex aspect-square w-full select-none items-center justify-center rounded-full text-2xl font-medium transition-colors focus:outline-none active:brightness-125';
-    const numBtn = `${circleBase} bg-[#1c1c1e] text-white`;
-    const utilBtn = `${circleBase} bg-[#2c2c2e] text-white`;
-    const opBtn = `${circleBase} bg-[#2c2c2e] text-[#FF8A24] text-3xl font-semibold`;
+      'relative flex aspect-square w-full select-none items-center justify-center overflow-hidden rounded-full text-2xl font-medium backdrop-blur-xl transition-shadow focus:outline-none';
+    const numBtn = isDark
+      ? `${circleBase} border border-white/15 bg-white/[0.10] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.45)]`
+      : `${circleBase} border border-slate-200/90 bg-white/85 text-[#172033] shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_14px_rgba(23,32,51,0.08)]`;
+    const utilBtn = isDark
+      ? `${circleBase} border border-white/20 bg-white/[0.16] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.28)]`
+      : `${circleBase} border border-emerald-600/20 bg-[#EAF6EE]/90 text-[#138808] font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_4px_12px_rgba(19,136,8,0.10)]`;
+    const opBtn = isDark
+      ? `${circleBase} border border-[#FF9933]/35 bg-[#FF9933]/[0.16] text-[#FF9933] text-3xl font-semibold shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)]`
+      : `${circleBase} border border-[#FF9933]/40 bg-[#FFF3E6]/95 text-[#C2410C] text-3xl font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_12px_rgba(255,153,51,0.14)]`;
 
     return (
-      <div className="flex min-h-[100dvh] w-full flex-col bg-black text-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div
+        className={`relative flex min-h-[100dvh] w-full flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
+          isDark ? 'dark bg-black text-white' : 'bg-[#FFFFFF] text-[#172033]'
+        }`}
+      >
+        {/* Subtle Animated Indian Tricolour Dream Light / Aurora Glow in LEFT Corner */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ opacity: [0.45, 0.72, 0.45], scale: [1, 1.08, 1] }}
+          transition={{ repeat: Infinity, duration: 7.5, ease: 'easeInOut' }}
+          className="pointer-events-none absolute -left-24 -top-24 z-0 h-80 w-80 rounded-full blur-3xl"
+          style={{
+            background: isDark
+              ? 'radial-gradient(circle at 30% 30%, rgba(255,153,51,0.42) 0%, rgba(255,255,255,0.18) 42%, rgba(19,136,8,0.38) 78%, transparent 100%)'
+              : 'radial-gradient(circle at 30% 30%, rgba(255,153,51,0.30) 0%, rgba(255,255,255,0.55) 45%, rgba(19,136,8,0.24) 80%, transparent 100%)',
+          }}
+        />
+        <motion.div
+          aria-hidden="true"
+          animate={{ opacity: [0.28, 0.52, 0.28], scale: [1.05, 0.96, 1.05] }}
+          transition={{ repeat: Infinity, duration: 9, ease: 'easeInOut', delay: 1 }}
+          className="pointer-events-none absolute -left-20 top-48 z-0 h-64 w-64 rounded-full blur-3xl"
+          style={{
+            background: isDark
+              ? 'radial-gradient(circle, rgba(19,136,8,0.30) 0%, rgba(255,153,51,0.18) 55%, transparent 100%)'
+              : 'radial-gradient(circle, rgba(19,136,8,0.20) 0%, rgba(255,153,51,0.15) 55%, transparent 100%)',
+          }}
+        />
+
         {/* Top Navigation Bar */}
-        <header className="relative flex h-14 shrink-0 items-center justify-between px-4">
+        <header className="relative z-20 flex h-14 shrink-0 items-center justify-between px-4">
           <div className="flex items-center gap-2">
-            <img src="/logo.jpg" alt="AI Calculator Y" className="h-7 w-7 rounded-lg bg-white p-0.5 object-cover" />
-            <span className="text-sm font-bold tracking-tight text-white">AI Calculator Y</span>
+            <img src="/logo.jpg" alt="AI Calculator Y" className="h-7 w-7 rounded-lg bg-white p-0.5 object-cover shadow-sm" />
+            <span className={`text-sm font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#172033]'}`}>
+              AI Calculator Y
+            </span>
           </div>
 
           <div className="flex items-center gap-1">
-            <button
+            <motion.button
+              whileTap={{ scale: 0.9 }}
               type="button"
               onClick={() => setView('scientific')}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
+              className={`flex h-10 w-10 items-center justify-center rounded-full ${isDark ? 'text-neutral-300 active:bg-white/10' : 'text-[#172033] active:bg-slate-100'}`}
               aria-label="Scientific Calculator"
             >
               <FlaskConical className="h-5 w-5" />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.9 }}
               type="button"
               onClick={() => setView('more')}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
+              className={`flex h-10 w-10 items-center justify-center rounded-full ${isDark ? 'text-neutral-300 active:bg-white/10' : 'text-[#172033] active:bg-slate-100'}`}
               aria-label="All Calculators Grid"
             >
               <LayoutGrid className="h-5 w-5" />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.9 }}
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-300 active:bg-white/10"
+              className={`flex h-10 w-10 items-center justify-center rounded-full ${isDark ? 'text-neutral-300 active:bg-white/10' : 'text-[#172033] active:bg-slate-100'}`}
               aria-label="More menu"
             >
               <MoreVertical className="h-5 w-5" />
-            </button>
+            </motion.button>
           </div>
 
-          {/* Three-dot dropdown menu */}
+          {/* Three-dot dropdown menu (Login stays cleanly inside Menu -> Account / Login) */}
           <AnimatePresence>
             {menuOpen && (
               <>
@@ -280,8 +322,23 @@ export function AndroidAppShell() {
                   initial={{ opacity: 0, y: -8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                  className="absolute right-3 top-12 z-50 w-48 overflow-hidden rounded-2xl border border-neutral-800 bg-[#1c1c1e] py-1.5 shadow-2xl"
+                  className={`absolute right-3 top-12 z-50 w-52 overflow-hidden rounded-2xl border py-1.5 shadow-2xl ${
+                    isDark ? 'border-neutral-800 bg-[#1c1c1e]' : 'border-slate-200 bg-white'
+                  }`}
                 >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleTheme();
+                      setMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm ${
+                      isDark ? 'text-neutral-100 active:bg-white/10' : 'text-[#172033] active:bg-slate-100'
+                    }`}
+                  >
+                    {isDark ? <Sun className="h-4 w-4 text-[#FF9933]" /> : <Moon className="h-4 w-4 text-[#138808]" />}
+                    <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+                  </button>
                   {[
                     { id: 'more' as AndroidView, label: 'All Calculators', icon: LayoutGrid },
                     { id: 'history' as AndroidView, label: 'History', icon: History },
@@ -299,9 +356,11 @@ export function AndroidAppShell() {
                           setMenuOpen(false);
                           setView(item.id);
                         }}
-                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-neutral-100 active:bg-white/10"
+                        className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm ${
+                          isDark ? 'text-neutral-100 active:bg-white/10' : 'text-[#172033] active:bg-slate-100'
+                        }`}
                       >
-                        <Icon className="h-4 w-4 text-[#FF8A24]" />
+                        <Icon className={`h-4 w-4 ${isDark ? 'text-[#FF9933]' : 'text-[#138808]'}`} />
                         <span>{item.label}</span>
                       </button>
                     );
@@ -313,71 +372,73 @@ export function AndroidAppShell() {
         </header>
 
         {/* Large Display Area */}
-        <div className="flex flex-1 flex-col justify-end px-6 pb-5 text-right">
+        <div className="relative z-10 flex flex-1 flex-col justify-end px-6 pb-5 text-right">
           {lastSubmitted && (
-            <div className="truncate font-mono-num text-base text-neutral-500">
+            <div className={`truncate font-mono-num text-base ${isDark ? 'text-neutral-500' : 'text-slate-500'}`}>
               {lastSubmitted} =
             </div>
           )}
           <div
             className={`mt-1 overflow-x-auto whitespace-nowrap font-mono-num font-light tracking-tight ${
               errorMsg
-                ? 'text-2xl text-rose-400'
+                ? 'text-2xl text-rose-500'
                 : expression.length > 12
-                  ? 'text-4xl text-white'
-                  : 'text-6xl text-white'
+                  ? `text-4xl ${isDark ? 'text-white' : 'text-[#172033]'}`
+                  : `text-6xl ${isDark ? 'text-white' : 'text-[#172033]'}`
             }`}
           >
             {errorMsg || expression}
           </div>
-          <div className="mt-2 min-h-[28px] font-mono-num text-2xl text-neutral-400">
+          <div className={`mt-2 min-h-[28px] font-mono-num text-2xl ${isDark ? 'text-neutral-400' : 'text-[#138808]'}`}>
             {livePreview && !justEvaluated ? livePreview : ''}
           </div>
         </div>
 
-        {/* Circular Google Calculator Keypad */}
-        <div className="mx-auto grid w-full max-w-[420px] grid-cols-4 gap-3 px-4 pb-20">
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={handleClear} className={`${utilBtn} text-rose-400 font-semibold`}>AC</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={appendPercent} className={utilBtn}>%</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={handleBackspace} className={utilBtn} aria-label="Backspace"><Delete className="h-6 w-6" /></motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendOperator('÷')} className={opBtn}>÷</motion.button>
+        {/* Liquid Glass Circular Keypad */}
+        <div className="relative z-10 mx-auto grid w-full max-w-[420px] grid-cols-4 gap-3 px-4 pb-20">
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={handleClear} className={`${utilBtn} ${isDark ? 'text-rose-400' : 'text-rose-600'} font-semibold`}>AC</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={appendPercent} className={utilBtn}>%</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={handleBackspace} className={utilBtn} aria-label="Backspace"><Delete className="h-6 w-6" /></motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('÷')} className={opBtn}>÷</motion.button>
 
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('7')} className={numBtn}>7</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('8')} className={numBtn}>8</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('9')} className={numBtn}>9</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendOperator('×')} className={opBtn}>×</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('7')} className={numBtn}>7</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('8')} className={numBtn}>8</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('9')} className={numBtn}>9</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('×')} className={opBtn}>×</motion.button>
 
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('4')} className={numBtn}>4</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('5')} className={numBtn}>5</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('6')} className={numBtn}>6</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendOperator('-')} className={opBtn}>−</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('4')} className={numBtn}>4</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('5')} className={numBtn}>5</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('6')} className={numBtn}>6</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('-')} className={opBtn}>−</motion.button>
 
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('1')} className={numBtn}>1</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('2')} className={numBtn}>2</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('3')} className={numBtn}>3</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendOperator('+')} className={opBtn}>+</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('1')} className={numBtn}>1</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('2')} className={numBtn}>2</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('3')} className={numBtn}>3</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('+')} className={opBtn}>+</motion.button>
 
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('00')} className={numBtn}>00</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('0')} className={numBtn}>0</motion.button>
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={() => appendDigit('.')} className={numBtn}>.</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('00')} className={numBtn}>00</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('0')} className={numBtn}>0</motion.button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('.')} className={numBtn}>.</motion.button>
           <motion.button
-            whileTap={{ scale: 0.92 }}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.90 }}
             type="button"
             onClick={handleEquals}
-            className={`${circleBase} bg-[#FF8A24] text-3xl font-semibold text-white shadow-lg`}
+            className={`${circleBase} border border-white/30 bg-gradient-to-br from-[#FF9933] to-[#138808] text-3xl font-bold text-white shadow-[0_6px_22px_rgba(255,153,51,0.38)]`}
           >
             =
           </motion.button>
         </div>
 
-        {/* Floating AI Assistant Button at Bottom-Right (stays closed until tapped!) */}
+        {/* Floating AI Assistant Button at Bottom-Right (no Login button here!) */}
         <motion.button
           type="button"
+          whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.92 }}
           onClick={() => setView('ai')}
           aria-label="Open AI Assistant"
           title="AI Assistant"
-          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-gradient-to-r from-[#138A45] to-[#FF8A24] px-3.5 py-2.5 text-xs font-bold text-white shadow-[0_6px_22px_rgba(255,138,36,0.35)]"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-gradient-to-r from-[#FF9933] to-[#138808] px-4 py-2.5 text-xs font-bold text-white shadow-[0_6px_24px_rgba(19,136,8,0.35)] backdrop-blur-md"
         >
           <Sparkles className="h-4 w-4" />
           <span>AI Assistant</span>
@@ -389,9 +450,9 @@ export function AndroidAppShell() {
   // Organized "More" Calculators Hub
   if (view === 'more') {
     return (
-      <div className="min-h-[100dvh] w-full bg-black text-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-neutral-900 bg-black/95 px-4 backdrop-blur">
-          <button type="button" onClick={() => setView('calc')} className="flex h-9 w-9 items-center justify-center rounded-full active:bg-white/10">
+      <div className={`min-h-[100dvh] w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${isDark ? 'dark bg-black text-white' : 'bg-[#F5F7FA] text-[#172033]'}`}>
+        <header className={`sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 backdrop-blur ${isDark ? 'border-neutral-900 bg-black/95' : 'border-slate-200 bg-white/95'}`}>
+          <button type="button" onClick={() => setView('calc')} className="flex h-9 w-9 items-center justify-center rounded-full active:bg-black/10">
             <ArrowLeft className="h-5 w-5" />
           </button>
           <h1 className="text-base font-bold">More Calculators</h1>
@@ -399,16 +460,16 @@ export function AndroidAppShell() {
 
         <div className="space-y-4 p-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={featureSearch}
               onChange={(e) => setFeatureSearch(e.target.value)}
               placeholder="Search all 14 calculator categories..."
-              className="w-full rounded-2xl border border-neutral-800 bg-[#1c1c1e] py-3 pl-10 pr-9 text-sm text-white placeholder:text-neutral-500 focus:border-[#FF8A24] focus:outline-none"
+              className={`w-full rounded-2xl border py-3 pl-10 pr-9 text-sm focus:border-[#FF9933] focus:outline-none ${isDark ? 'border-neutral-800 bg-[#1c1c1e] text-white placeholder:text-neutral-500' : 'border-slate-200 bg-white text-[#172033] placeholder:text-slate-500'}`}
             />
             {featureSearch && (
-              <button type="button" onClick={() => setFeatureSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400">
+              <button type="button" onClick={() => setFeatureSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
                 <X className="h-4 w-4" />
               </button>
             )}
@@ -418,18 +479,19 @@ export function AndroidAppShell() {
             {filteredFeatures.map((f) => {
               const Icon = f.icon;
               return (
-                <button
+                <motion.button
                   key={f.id}
+                  whileTap={{ scale: 0.96 }}
                   type="button"
                   onClick={() => setView(f.id)}
-                  className="flex flex-col items-start rounded-2xl border border-neutral-800 bg-[#141416] p-4 text-left active:bg-[#1c1c1e]"
+                  className={`flex flex-col items-start rounded-2xl border p-4 text-left shadow-sm ${isDark ? 'border-neutral-800 bg-[#141416] active:bg-[#1c1c1e]' : 'border-slate-200 bg-white active:bg-slate-50'}`}
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5" style={{ color: f.color }}>
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${isDark ? 'bg-white/5' : 'bg-[#EAF6EE]'}`} style={{ color: isDark ? f.color : '#138808' }}>
                     <Icon className="h-5 w-5" />
                   </div>
-                  <div className="mt-3 text-sm font-bold text-white">{f.label}</div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-neutral-400">{f.desc}</div>
-                </button>
+                  <div className={`mt-3 text-sm font-bold ${isDark ? 'text-white' : 'text-[#172033]'}`}>{f.label}</div>
+                  <div className={`mt-0.5 text-[11px] leading-snug ${isDark ? 'text-neutral-400' : 'text-[#475569]'}`}>{f.desc}</div>
+                </motion.button>
               );
             })}
           </div>
@@ -440,12 +502,12 @@ export function AndroidAppShell() {
 
   // Dedicated sub-view reusing the existing real calculator, AI & account pages
   return (
-    <div className="dark min-h-[100dvh] w-full bg-[#060918] text-slate-100 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-[#060918]/95 px-4 backdrop-blur">
+    <div className={`min-h-[100dvh] w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${isDark ? 'dark bg-[#060918] text-slate-100' : 'bg-[#F5F7FA] text-[#172033]'}`}>
+      <header className={`sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur ${isDark ? 'border-white/10 bg-[#060918]/95' : 'border-slate-200 bg-white/95'}`}>
         <button
           type="button"
           onClick={() => setView('calc')}
-          className="inline-flex items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-white active:bg-white/10"
+          className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold active:bg-black/10 ${isDark ? 'text-white' : 'text-[#172033]'}`}
         >
           <ArrowLeft className="h-5 w-5" />
           Calculator
@@ -453,7 +515,7 @@ export function AndroidAppShell() {
         <button
           type="button"
           onClick={() => setView('more')}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-slate-300 active:bg-white/10"
+          className={`flex h-9 w-9 items-center justify-center rounded-full active:bg-black/10 ${isDark ? 'text-slate-300' : 'text-[#172033]'}`}
           aria-label="More calculators"
         >
           <LayoutGrid className="h-5 w-5" />
