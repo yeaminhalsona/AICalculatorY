@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -99,8 +101,33 @@ export function AndroidAppShell() {
 
   const [view, setView] = useState<AndroidView>('calc');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [featureSearch, setFeatureSearch] = useState('');
   const [capturedContext, setCapturedContext] = useState<ScreenContextSnapshot | null>(null);
+
+  // Native Android hardware/gesture back button handling:
+  // Always close AI Assistant overlay first without leaving the active calculator screen.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const handlePromise = CapApp.addListener('backButton', () => {
+      if (aiOpen) {
+        setAiOpen(false);
+        return;
+      }
+      if (menuOpen) {
+        setMenuOpen(false);
+        return;
+      }
+      if (view !== 'calc') {
+        setView('calc');
+        return;
+      }
+      void CapApp.exitApp();
+    });
+    return () => {
+      void handlePromise.then((h) => h.remove());
+    };
+  }, [aiOpen, menuOpen, view]);
 
   // Calculator state (uses existing safe evaluateExpression parser — zero eval())
   const [expression, setExpression] = useState('0');
@@ -240,7 +267,7 @@ export function AndroidAppShell() {
         visibleSummary: 'Android app with 14 calculator categories and Gemini AI assistant.',
       });
     }
-    setView('ai');
+    setAiOpen(true);
   }, [view, expression, lastSubmitted, livePreview, errorMsg]);
 
   const renderSubView = () => {
@@ -259,13 +286,6 @@ export function AndroidAppShell() {
       case 'education': return <EducationPage />;
       case 'business': return <BusinessPage />;
       case 'automobile': return <AutomobilePage />;
-      case 'ai':
-        return (
-          <CalcFusionAIPage
-            hideExamples
-            androidScreenContext={capturedContext}
-          />
-        );
       case 'auth': return <AuthPage />;
       case 'favorites': return <FavoritesPage />;
       case 'history': return <HistoryPage />;
@@ -274,6 +294,34 @@ export function AndroidAppShell() {
       default: return null;
     }
   };
+
+  const renderAIOverlay = () => (
+    <AnimatePresence>
+      {aiOpen && (
+        <motion.div
+          key="android-ai-overlay"
+          initial={{ opacity: 0, y: 28, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 32, scale: 0.97 }}
+          transition={{ duration: 0.22, ease: 'easeOut' }}
+          className={`fixed inset-0 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
+            isDark ? 'dark bg-[#060918] text-slate-100' : 'bg-[#F5F7FA] text-[#172033]'
+          }`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="AI Assistant"
+        >
+          <div className="min-h-0 flex-1">
+            <CalcFusionAIPage
+              hideExamples
+              androidScreenContext={capturedContext}
+              onClose={() => setAiOpen(false)}
+            />
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 
   // Google Calculator-inspired Home Screen (Pure Black Dark Mode + Indian Tricolour Light Mode)
   if (view === 'calc') {
@@ -476,18 +524,21 @@ export function AndroidAppShell() {
         </div>
 
         {/* Floating AI Assistant Button at Bottom-Right (no Login button here!) */}
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.92 }}
-          onClick={openAIWithCurrentContext}
-          aria-label="Open AI Assistant"
-          title="AI Assistant"
-          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-gradient-to-r from-[#FF9933] to-[#138808] px-4 py-2.5 text-xs font-bold text-white shadow-[0_6px_24px_rgba(19,136,8,0.35)] backdrop-blur-md"
-        >
-          <Sparkles className="h-4 w-4" />
-          <span>AI Assistant</span>
-        </motion.button>
+        {!aiOpen && (
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.92 }}
+            onClick={openAIWithCurrentContext}
+            aria-label="Open AI Assistant"
+            title="AI Assistant"
+            className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-gradient-to-r from-[#FF9933] to-[#138808] px-4 py-2.5 text-xs font-bold text-white shadow-[0_6px_24px_rgba(19,136,8,0.35)] backdrop-blur-md"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>AI Assistant</span>
+          </motion.button>
+        )}
+        {renderAIOverlay()}
       </div>
     );
   }
@@ -541,6 +592,7 @@ export function AndroidAppShell() {
             })}
           </div>
         </div>
+        {renderAIOverlay()}
       </div>
     );
   }
@@ -567,7 +619,7 @@ export function AndroidAppShell() {
         </button>
       </header>
       <div className="p-3 sm:p-5">{renderSubView()}</div>
-      {view !== 'ai' && (
+      {!aiOpen && (
         <motion.button
           type="button"
           whileTap={{ scale: 0.92 }}
@@ -579,6 +631,7 @@ export function AndroidAppShell() {
           <span>Explain Screen</span>
         </motion.button>
       )}
+      {renderAIOverlay()}
     </div>
   );
 }

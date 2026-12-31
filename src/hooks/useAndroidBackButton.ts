@@ -23,9 +23,10 @@ export function useAndroidBackButton({
   onCloseSearch,
   onCloseMenu,
   onNavigateHome,
-}: BackButtonOptions): void {
+  enabled = true,
+}: BackButtonOptions & { enabled?: boolean }): void {
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!enabled || !Capacitor.isNativePlatform()) return;
 
     let handlePromise = CapApp.addListener('backButton', ({ canGoBack }) => {
       if (searchOpen) {

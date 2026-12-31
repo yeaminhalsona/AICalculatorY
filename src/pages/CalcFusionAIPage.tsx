@@ -58,9 +58,11 @@ const STARTER_PROMPTS = [
 export function CalcFusionAIPage({
   hideExamples = false,
   androidScreenContext = null,
+  onClose,
 }: {
   hideExamples?: boolean;
   androidScreenContext?: ScreenContextSnapshot | null;
+  onClose?: () => void;
 } = {}) {
   const { copyWithFeedback } = useAppState();
   const [aiLanguage, setAiLanguage] = useState<AILanguage>('English');
@@ -314,7 +316,11 @@ export function CalcFusionAIPage({
   );
 
   return (
-    <div className="glass-panel flex h-[calc(100vh-7rem)] min-h-[540px] w-full overflow-hidden rounded-3xl">
+    <div
+      className={`glass-panel flex w-full overflow-hidden ${
+        onClose ? 'h-full min-h-0 rounded-none sm:rounded-3xl' : 'h-[calc(100vh-7rem)] min-h-[540px] rounded-3xl'
+      }`}
+    >
       {/* Desktop Conversation Sidebar */}
       <aside className="hidden w-[260px] shrink-0 border-r border-[var(--border-subtle)] bg-white/[0.015] lg:flex lg:flex-col">
         {renderHistoryList()}
@@ -391,6 +397,17 @@ export function CalcFusionAIPage({
               <Eraser className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Clear</span>
             </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close AI Assistant"
+                title="Close AI Assistant"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/10 text-[var(--text-primary)] transition hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400 active:scale-95"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 

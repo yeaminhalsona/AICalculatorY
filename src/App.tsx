@@ -61,6 +61,7 @@ function AppShell() {
     onCloseSearch: () => setSearchOpen(false),
     onCloseMenu: () => setMobileMenuOpen(false),
     onNavigateHome: () => navigate('home'),
+    enabled: !Capacitor.isNativePlatform(),
   });
 
   // Allow direct deep-linking from sitemap / search results (e.g. /?page=finance)
