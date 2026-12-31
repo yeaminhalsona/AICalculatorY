@@ -4,7 +4,9 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { useSeo } from './hooks/useSeo';
+import { Capacitor } from '@capacitor/core';
 import { DashboardLayout } from './layouts/DashboardLayout';
+import { AndroidAppShell } from './android/AndroidAppShell';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { FloatingAIAssistant } from './components/FloatingAIAssistant';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -180,6 +182,20 @@ function AppShell() {
         return <HomePage />;
     }
   };
+
+  if (Capacitor.isNativePlatform()) {
+    return (
+      <>
+        {isOffline && (
+          <div className="fixed inset-x-0 top-0 z-[110] bg-amber-600 px-4 py-1.5 text-center text-xs font-semibold text-white shadow">
+            You are offline — local calculators work normally; AI &amp; live currency require internet.
+          </div>
+        )}
+        <AndroidAppShell />
+        <ToastContainer />
+      </>
+    );
+  }
 
   return (
     <>
