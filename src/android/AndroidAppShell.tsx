@@ -336,7 +336,7 @@ export function AndroidAppShell() {
         </div>
 
         {/* Circular Google Calculator Keypad */}
-        <div className="mx-auto grid w-full max-w-[420px] grid-cols-4 gap-3 px-4 pb-3">
+        <div className="mx-auto grid w-full max-w-[420px] grid-cols-4 gap-3 px-4 pb-20">
           <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={handleClear} className={`${utilBtn} text-rose-400 font-semibold`}>AC</motion.button>
           <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={appendPercent} className={utilBtn}>%</motion.button>
           <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={handleBackspace} className={utilBtn} aria-label="Backspace"><Delete className="h-6 w-6" /></motion.button>
@@ -364,29 +364,24 @@ export function AndroidAppShell() {
             whileTap={{ scale: 0.92 }}
             type="button"
             onClick={handleEquals}
-            className={`${circleBase} bg-gradient-to-br from-[#FF8A24] to-[#138A45] text-3xl font-bold text-white shadow-lg`}
+            className={`${circleBase} bg-[#FF8A24] text-3xl font-semibold text-white shadow-lg`}
           >
             =
           </motion.button>
         </div>
 
-        {/* Bottom Visible AI Assistant Button (never auto-opens on launch!) */}
-        <div className="mx-auto w-full max-w-[420px] px-4 pb-3 pt-1">
-          <button
-            type="button"
-            onClick={() => setView('ai')}
-            className="flex w-full items-center justify-between rounded-full border border-neutral-800 bg-[#141416] px-4 py-3 text-left active:bg-[#1f1f24]"
-          >
-            <div className="flex items-center gap-3">
-              <img src="/logo.jpg" alt="AI Calculator Y" className="h-8 w-8 rounded-full bg-white p-0.5 object-cover" />
-              <div>
-                <div className="text-sm font-bold text-white">AI Assistant</div>
-                <div className="text-[11px] text-emerald-400">AI Calculator Y • Ready</div>
-              </div>
-            </div>
-            <Sparkles className="h-5 w-5 text-[#FF8A24]" />
-          </button>
-        </div>
+        {/* Floating AI Assistant Button at Bottom-Right (stays closed until tapped!) */}
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          onClick={() => setView('ai')}
+          aria-label="Open AI Assistant"
+          title="AI Assistant"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/15 bg-gradient-to-r from-[#138A45] to-[#FF8A24] px-3.5 py-2.5 text-xs font-bold text-white shadow-[0_6px_22px_rgba(255,138,36,0.35)]"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>AI Assistant</span>
+        </motion.button>
       </div>
     );
   }
