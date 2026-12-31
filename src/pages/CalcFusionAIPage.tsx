@@ -27,6 +27,7 @@ import {
 } from '../ai/aiStorage';
 import { fetchAIStatus, sendAIChat } from '../ai/aiClient';
 import { AIMarkdown } from '../ai/AIMarkdown';
+import type { AILanguage, ScreenContextSnapshot } from '../ai/screenContext';
 import type { AIChatMessage, AIConversation, AIStatusResponse } from '../ai/types';
 import { useAppState } from '../hooks/useAppState';
 import { formatRelativeTime } from '../utils/format';
@@ -56,10 +57,13 @@ const STARTER_PROMPTS = [
 
 export function CalcFusionAIPage({
   hideExamples = false,
+  androidScreenContext = null,
 }: {
   hideExamples?: boolean;
+  androidScreenContext?: ScreenContextSnapshot | null;
 } = {}) {
   const { copyWithFeedback } = useAppState();
+  const [aiLanguage, setAiLanguage] = useState<AILanguage>('English');
 
   const [conversations, setConversations] = useState<AIConversation[]>(() => {
     const saved = loadAIConversations();
@@ -190,7 +194,12 @@ export function CalcFusionAIPage({
     setIsSending(true);
 
     try {
-      const { reply } = await sendAIChat(nextMessages);
+      const { reply } = await sendAIChat(
+        nextMessages,
+        androidScreenContext
+          ? { screenContext: androidScreenContext, language: aiLanguage }
+          : undefined,
+      );
       const aiMsg: AIChatMessage = {
         id: `msg_a_${Date.now()}`,
         role: 'model',
@@ -390,6 +399,41 @@ export function CalcFusionAIPage({
           <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-300 sm:mx-6">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{statusError || aiStatus?.message}</span>
+          </div>
+        )}
+
+        {/* Android Explain This Screen & Language Toolbar (only rendered when androidScreenContext is supplied) */}
+        {androidScreenContext && (
+          <div className="mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 sm:mx-6">
+            <button
+              type="button"
+              disabled={isSending}
+              onClick={() => {
+                const prompt = `Explain this calculator screen (${androidScreenContext.pageName}) in simple step-by-step ${aiLanguage}: its purpose, visible input fields, entered values, current result, and relevant formula. If no calculation has been performed yet, explain what this calculator does and how to use it.`;
+                void handleSend(prompt);
+              }}
+              className="accent-gradient inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white shadow transition hover:brightness-110 disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Explain This Screen
+            </button>
+
+            <div className="flex items-center gap-1">
+              {(['English', 'Bengali', 'Hindi'] as AILanguage[]).map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => setAiLanguage(lang)}
+                  className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
+                    aiLanguage === lang
+                      ? 'bg-[#FF9933] text-white'
+                      : 'bg-white/10 text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {lang === 'English' ? 'EN' : lang === 'Bengali' ? 'বাংলা' : 'हिन्दी'}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

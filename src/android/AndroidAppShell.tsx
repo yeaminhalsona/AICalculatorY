@@ -34,6 +34,11 @@ import { evaluateExpression } from '../calculators/basic';
 import { useAppState } from '../hooks/useAppState';
 import { useAuth } from '../hooks/useAuth';
 import { formatNumberDisplay } from '../utils/format';
+import {
+  captureScreenContext,
+  getPageDisplayName,
+  type ScreenContextSnapshot,
+} from '../ai/screenContext';
 import type { RouteId } from '../types/calculator';
 import { BasicCalculatorsPage } from '../pages/BasicCalculatorsPage';
 import { ScientificPage } from '../pages/ScientificPage';
@@ -95,6 +100,7 @@ export function AndroidAppShell() {
   const [view, setView] = useState<AndroidView>('calc');
   const [menuOpen, setMenuOpen] = useState(false);
   const [featureSearch, setFeatureSearch] = useState('');
+  const [capturedContext, setCapturedContext] = useState<ScreenContextSnapshot | null>(null);
 
   // Calculator state (uses existing safe evaluateExpression parser — zero eval())
   const [expression, setExpression] = useState('0');
@@ -204,6 +210,39 @@ export function AndroidAppShell() {
     );
   }, [featureSearch]);
 
+  const openAIWithCurrentContext = useCallback(() => {
+    if (view === 'calc') {
+      const fields = [
+        `Current Expression: ${expression}`,
+        ...(lastSubmitted ? [`Last Evaluated: ${lastSubmitted}`] : []),
+        ...(livePreview ? [`Live Result Preview: ${livePreview}`] : []),
+        ...(errorMsg ? [`Error Shown: ${errorMsg}`] : []),
+      ];
+      setCapturedContext({
+        route: 'basic',
+        pageName: 'Standard Calculator (Android)',
+        activeHeading: 'Standard Calculator',
+        visibleFields: fields,
+        visibleSummary: `Standard arithmetic calculator with AC, %, Backspace, ÷, ×, −, +, 00, decimal, and =. ${fields.join(' | ')}`,
+      });
+    } else if (view !== 'more' && view !== 'ai') {
+      const snap = captureScreenContext(view);
+      setCapturedContext({
+        ...snap,
+        pageName: getPageDisplayName(view),
+      });
+    } else {
+      setCapturedContext({
+        route: 'home',
+        pageName: 'AI Calculator Y (Android)',
+        activeHeading: 'All Calculators',
+        visibleFields: [],
+        visibleSummary: 'Android app with 14 calculator categories and Gemini AI assistant.',
+      });
+    }
+    setView('ai');
+  }, [view, expression, lastSubmitted, livePreview, errorMsg]);
+
   const renderSubView = () => {
     switch (view) {
       case 'basic': return <BasicCalculatorsPage />;
@@ -220,7 +259,13 @@ export function AndroidAppShell() {
       case 'education': return <EducationPage />;
       case 'business': return <BusinessPage />;
       case 'automobile': return <AutomobilePage />;
-      case 'ai': return <CalcFusionAIPage hideExamples />;
+      case 'ai':
+        return (
+          <CalcFusionAIPage
+            hideExamples
+            androidScreenContext={capturedContext}
+          />
+        );
       case 'auth': return <AuthPage />;
       case 'favorites': return <FavoritesPage />;
       case 'history': return <HistoryPage />;
@@ -435,7 +480,7 @@ export function AndroidAppShell() {
           type="button"
           whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.92 }}
-          onClick={() => setView('ai')}
+          onClick={openAIWithCurrentContext}
           aria-label="Open AI Assistant"
           title="AI Assistant"
           className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full border border-white/25 bg-gradient-to-r from-[#FF9933] to-[#138808] px-4 py-2.5 text-xs font-bold text-white shadow-[0_6px_24px_rgba(19,136,8,0.35)] backdrop-blur-md"
@@ -522,6 +567,18 @@ export function AndroidAppShell() {
         </button>
       </header>
       <div className="p-3 sm:p-5">{renderSubView()}</div>
+      {view !== 'ai' && (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          onClick={openAIWithCurrentContext}
+          aria-label="Explain this calculator with AI"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-1.5 rounded-full border border-white/25 bg-gradient-to-r from-[#FF9933] to-[#138808] px-3.5 py-2 text-xs font-bold text-white shadow-lg"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Explain Screen</span>
+        </motion.button>
+      )}
     </div>
   );
 }
