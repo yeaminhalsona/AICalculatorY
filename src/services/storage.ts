@@ -9,7 +9,7 @@ const STORAGE_KEY = 'calcfusion_pro_state_v1';
 const MAX_HISTORY_ITEMS = 6;
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: 'dark',
+  theme: 'light',
   decimalPrecision: 10,
   thousandsSeparator: true,
   autoCopyResult: false,

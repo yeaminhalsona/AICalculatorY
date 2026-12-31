@@ -1,10 +1,12 @@
 import type { AIChatMessage, AIStatusResponse } from './types';
 import type { AILanguage, ScreenContextSnapshot } from './screenContext';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 export async function fetchAIStatus(): Promise<AIStatusResponse> {
-  const res = await fetch('/api/ai/status');
+  const res = await fetch(`${API_BASE}/api/ai/status`);
   if (!res.ok) {
-    throw new Error('Could not reach CalcFusion AI backend server.');
+    throw new Error('Could not reach AI Calculator Y AI service.');
   }
   return (await res.json()) as AIStatusResponse;
 }
@@ -29,7 +31,7 @@ export async function sendAIChat(
     ...(options?.language ? { language: options.language } : {}),
   };
 
-  const res = await fetch('/api/ai/chat', {
+  const res = await fetch(`${API_BASE}/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

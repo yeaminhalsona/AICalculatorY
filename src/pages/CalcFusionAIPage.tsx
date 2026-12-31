@@ -95,7 +95,7 @@ export function CalcFusionAIPage() {
       .catch(() => {
         if (!cancelled) {
           setStatusError(
-            'CalcFusion AI backend is not reachable on port 3001. Run `npm run server` in a terminal to enable Gemini API.',
+            'AI Calculator Y AI service is currently unreachable. If deployed on Vercel, verify GEMINI_API_KEY is added in Environment Variables and redeploy.',
           );
         }
       });
