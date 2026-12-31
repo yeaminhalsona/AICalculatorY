@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -33,6 +33,11 @@ import {
   X,
 } from 'lucide-react';
 import { evaluateExpression } from '../calculators/basic';
+import {
+  androidCalcReducer,
+  CALC_OPERATORS,
+  INITIAL_CALC_STATE,
+} from './calcReducer';
 import { useAppState } from '../hooks/useAppState';
 import { useAuth } from '../hooks/useAuth';
 import { formatNumberDisplay } from '../utils/format';
@@ -65,7 +70,56 @@ import { AboutPage } from '../pages/AboutPage';
 
 type AndroidView = 'calc' | 'more' | RouteId;
 
-const OPERATORS = new Set(['+', '-', '×', '÷']);
+interface CalcKeyProps {
+  onPress: () => void;
+  className: string;
+  ariaLabel?: string;
+  children: ReactNode;
+}
+
+/**
+ * High-responsiveness calculator button for Android WebView.
+ * Uses onPointerDown (fires immediately on touch start, zero 300ms click delay)
+ * with preventDefault to suppress ghost click events, plus CSS-only active feedback.
+ */
+const CalcKey = memo(function CalcKey({
+  onPress,
+  className,
+  ariaLabel,
+  children,
+}: CalcKeyProps) {
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      onPress();
+    },
+    [onPress],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onPress();
+      }
+    },
+    [onPress],
+  );
+
+  return (
+    <button
+      type="button"
+      onPointerDown={handlePointerDown}
+      onKeyDown={handleKeyDown}
+      aria-label={ariaLabel}
+      style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+      className={className}
+    >
+      {children}
+    </button>
+  );
+});
 
 const ALL_FEATURES: { id: RouteId; label: string; desc: string; icon: typeof Calculator; color: string }[] = [
   { id: 'scientific', label: 'Scientific Calculator', desc: 'Trig, log, ln, powers & factorial', icon: FlaskConical, color: '#38bdf8' },
@@ -129,105 +183,113 @@ export function AndroidAppShell() {
     };
   }, [aiOpen, menuOpen, view]);
 
-  // Calculator state (uses existing safe evaluateExpression parser — zero eval())
-  const [expression, setExpression] = useState('0');
-  const [lastSubmitted, setLastSubmitted] = useState<string | null>(null);
-  const [justEvaluated, setJustEvaluated] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Atomic reducer state (zero stale closures during rapid multi-tap input)
+  const [calc, dispatch] = useReducer(androidCalcReducer, INITIAL_CALC_STATE);
+  const { expression, lastSubmitted, justEvaluated, errorMsg } = calc;
+  const calcRef = useRef(calc);
+  calcRef.current = calc;
+
+  const displayScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = displayScrollRef.current;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [expression, errorMsg]);
 
   const livePreview = useMemo(() => {
     const trimmed = expression.trim();
     if (!trimmed || trimmed === '0' || errorMsg) return null;
     const lastChar = trimmed[trimmed.length - 1];
-    if (OPERATORS.has(lastChar) || lastChar === '(' || lastChar === '.') return null;
+    if (CALC_OPERATORS.has(lastChar) || lastChar === '(' || lastChar === '.') return null;
+    // Skip redundant preview evaluation when expression is a plain single number
+    if (/^\d+(\.\d+)?$/.test(trimmed)) return null;
     const res = evaluateExpression(trimmed);
     if (!res.ok) return null;
     return formatNumberDisplay(res.value, preferences.decimalPrecision, preferences.thousandsSeparator);
   }, [expression, errorMsg, preferences.decimalPrecision, preferences.thousandsSeparator]);
 
-  const appendDigit = useCallback((digit: string) => {
-    hapticTap();
-    setErrorMsg(null);
-    setExpression((prev) => {
-      if (justEvaluated || prev === '0') {
-        setJustEvaluated(false);
-        if (digit === '.') return '0.';
-        if (digit === '00') return '0';
-        return digit;
-      }
-      if (digit === '.') {
-        const seg = prev.split(/[+\-×÷]/).pop() ?? '';
-        if (seg.includes('.')) return prev;
-        if (seg === '') return `${prev}0.`;
-      }
-      return prev + digit;
-    });
-  }, [justEvaluated]);
+  const makeDigitHandler = useCallback(
+    (digit: string) => () => {
+      hapticTap();
+      dispatch({ type: 'DIGIT', value: digit });
+    },
+    [],
+  );
 
-  const appendOperator = useCallback((op: string) => {
-    hapticTap();
-    setErrorMsg(null);
-    setJustEvaluated(false);
-    setExpression((prev) => {
-      const trimmed = prev.trimEnd();
-      const last = trimmed[trimmed.length - 1];
-      if (OPERATORS.has(last)) return trimmed.slice(0, -1) + op;
-      return `${trimmed}${op}`;
-    });
-  }, []);
+  const makeOperatorHandler = useCallback(
+    (op: string) => () => {
+      hapticTap();
+      dispatch({ type: 'OPERATOR', value: op });
+    },
+    [],
+  );
+
+  const pressDigit = useMemo(
+    () => ({
+      '0': makeDigitHandler('0'),
+      '00': makeDigitHandler('00'),
+      '1': makeDigitHandler('1'),
+      '2': makeDigitHandler('2'),
+      '3': makeDigitHandler('3'),
+      '4': makeDigitHandler('4'),
+      '5': makeDigitHandler('5'),
+      '6': makeDigitHandler('6'),
+      '7': makeDigitHandler('7'),
+      '8': makeDigitHandler('8'),
+      '9': makeDigitHandler('9'),
+      '.': makeDigitHandler('.'),
+    }),
+    [makeDigitHandler],
+  );
+
+  const pressOp = useMemo(
+    () => ({
+      '+': makeOperatorHandler('+'),
+      '-': makeOperatorHandler('-'),
+      '×': makeOperatorHandler('×'),
+      '÷': makeOperatorHandler('÷'),
+    }),
+    [makeOperatorHandler],
+  );
 
   const appendPercent = useCallback(() => {
     hapticTap();
-    setErrorMsg(null);
-    setJustEvaluated(false);
-    setExpression((prev) => {
-      if (!prev || prev === '0') return '0';
-      const last = prev[prev.length - 1];
-      if (OPERATORS.has(last)) return prev;
-      return `${prev}%`;
-    });
+    dispatch({ type: 'PERCENT' });
   }, []);
 
   const handleClear = useCallback(() => {
     hapticTap();
-    setExpression('0');
-    setLastSubmitted(null);
-    setJustEvaluated(false);
-    setErrorMsg(null);
+    dispatch({ type: 'CLEAR' });
   }, []);
 
   const handleBackspace = useCallback(() => {
     hapticTap();
-    setErrorMsg(null);
-    if (justEvaluated) {
-      setExpression('0');
-      setJustEvaluated(false);
-      return;
-    }
-    setExpression((prev) => (prev.length <= 1 ? '0' : prev.slice(0, -1)));
-  }, [justEvaluated]);
+    dispatch({ type: 'BACKSPACE' });
+  }, []);
 
   const handleEquals = useCallback(() => {
     hapticTap();
-    const res = evaluateExpression(expression.trim());
+    const current = calcRef.current;
+    if (current.justEvaluated && !current.errorMsg) return;
+    const trimmed = current.expression.trim();
+    const res = evaluateExpression(trimmed);
     if (!res.ok) {
-      setErrorMsg(res.error);
+      dispatch({ type: 'SET_ERROR', message: res.error });
       return;
     }
     const formatted = formatNumberDisplay(res.value, preferences.decimalPrecision, preferences.thousandsSeparator);
     const plain = formatNumberDisplay(res.value, preferences.decimalPrecision, false);
-    setLastSubmitted(expression.trim());
-    setExpression(plain);
-    setJustEvaluated(true);
-    setErrorMsg(null);
+    dispatch({ type: 'SET_RESULT', expression: trimmed, plain });
     addHistory({
       calculatorId: 'basic-general',
       calculatorName: 'General Calculator',
       category: 'basic',
-      expression: expression.trim(),
+      expression: trimmed,
       result: formatted,
     });
-  }, [expression, preferences.decimalPrecision, preferences.thousandsSeparator, addHistory]);
+  }, [preferences.decimalPrecision, preferences.thousandsSeparator, addHistory]);
 
   const filteredFeatures = useMemo(() => {
     const q = featureSearch.trim().toLowerCase();
@@ -326,16 +388,16 @@ export function AndroidAppShell() {
   // Google Calculator-inspired Home Screen (Pure Black Dark Mode + Indian Tricolour Light Mode)
   if (view === 'calc') {
     const circleBase =
-      'relative flex aspect-square w-full select-none items-center justify-center overflow-hidden rounded-full text-2xl font-medium backdrop-blur-xl transition-shadow focus:outline-none';
+      'relative flex aspect-square w-full select-none items-center justify-center overflow-hidden rounded-full text-2xl font-medium transition-transform duration-75 ease-out active:scale-[0.91] focus:outline-none will-change-transform';
     const numBtn = isDark
-      ? `${circleBase} border border-white/15 bg-white/[0.10] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_4px_14px_rgba(0,0,0,0.45)]`
-      : `${circleBase} border border-slate-200/90 bg-white/85 text-[#172033] shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_14px_rgba(23,32,51,0.08)]`;
+      ? `${circleBase} border border-white/15 bg-white/[0.11] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_4px_12px_rgba(0,0,0,0.4)] active:bg-white/[0.22]`
+      : `${circleBase} border border-slate-200/90 bg-white/95 text-[#172033] shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_12px_rgba(23,32,51,0.08)] active:bg-slate-100`;
     const utilBtn = isDark
-      ? `${circleBase} border border-white/20 bg-white/[0.16] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.28)]`
-      : `${circleBase} border border-emerald-600/20 bg-[#EAF6EE]/90 text-[#138808] font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_4px_12px_rgba(19,136,8,0.10)]`;
+      ? `${circleBase} border border-white/20 bg-white/[0.17] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.28)] active:bg-white/[0.28]`
+      : `${circleBase} border border-emerald-600/20 bg-[#EAF6EE] text-[#138808] font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.9),0_4px_10px_rgba(19,136,8,0.10)] active:bg-emerald-100`;
     const opBtn = isDark
-      ? `${circleBase} border border-[#FF9933]/35 bg-[#FF9933]/[0.16] text-[#FF9933] text-3xl font-semibold shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)]`
-      : `${circleBase} border border-[#FF9933]/40 bg-[#FFF3E6]/95 text-[#C2410C] text-3xl font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_12px_rgba(255,153,51,0.14)]`;
+      ? `${circleBase} border border-[#FF9933]/35 bg-[#FF9933]/[0.18] text-[#FF9933] text-3xl font-semibold shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)] active:bg-[#FF9933]/[0.32]`
+      : `${circleBase} border border-[#FF9933]/40 bg-[#FFF3E6] text-[#C2410C] text-3xl font-semibold shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_10px_rgba(255,153,51,0.14)] active:bg-orange-100`;
 
     return (
       <div
@@ -472,12 +534,15 @@ export function AndroidAppShell() {
             </div>
           )}
           <div
+            ref={displayScrollRef}
             className={`mt-1 overflow-x-auto whitespace-nowrap font-mono-num font-light tracking-tight ${
               errorMsg
                 ? 'text-2xl text-rose-500'
-                : expression.length > 12
-                  ? `text-4xl ${isDark ? 'text-white' : 'text-[#172033]'}`
-                  : `text-6xl ${isDark ? 'text-white' : 'text-[#172033]'}`
+                : expression.length > 15
+                  ? `text-3xl ${isDark ? 'text-white' : 'text-[#172033]'}`
+                  : expression.length > 11
+                    ? `text-4xl ${isDark ? 'text-white' : 'text-[#172033]'}`
+                    : `text-6xl ${isDark ? 'text-white' : 'text-[#172033]'}`
             }`}
           >
             {errorMsg || expression}
@@ -487,40 +552,38 @@ export function AndroidAppShell() {
           </div>
         </div>
 
-        {/* Liquid Glass Circular Keypad */}
+        {/* High-Responsiveness Liquid Glass Circular Keypad */}
         <div className="relative z-10 mx-auto grid w-full max-w-[420px] grid-cols-4 gap-3 px-4 pb-20">
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={handleClear} className={`${utilBtn} ${isDark ? 'text-rose-400' : 'text-rose-600'} font-semibold`}>AC</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={appendPercent} className={utilBtn}>%</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={handleBackspace} className={utilBtn} aria-label="Backspace"><Delete className="h-6 w-6" /></motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('÷')} className={opBtn}>÷</motion.button>
+          <CalcKey onPress={handleClear} className={`${utilBtn} ${isDark ? 'text-rose-400' : 'text-rose-600'} font-semibold`}>AC</CalcKey>
+          <CalcKey onPress={appendPercent} className={utilBtn}>%</CalcKey>
+          <CalcKey onPress={handleBackspace} className={utilBtn} ariaLabel="Backspace"><Delete className="h-6 w-6" /></CalcKey>
+          <CalcKey onPress={pressOp['÷']} className={opBtn}>÷</CalcKey>
 
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('7')} className={numBtn}>7</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('8')} className={numBtn}>8</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('9')} className={numBtn}>9</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('×')} className={opBtn}>×</motion.button>
+          <CalcKey onPress={pressDigit['7']} className={numBtn}>7</CalcKey>
+          <CalcKey onPress={pressDigit['8']} className={numBtn}>8</CalcKey>
+          <CalcKey onPress={pressDigit['9']} className={numBtn}>9</CalcKey>
+          <CalcKey onPress={pressOp['×']} className={opBtn}>×</CalcKey>
 
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('4')} className={numBtn}>4</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('5')} className={numBtn}>5</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('6')} className={numBtn}>6</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('-')} className={opBtn}>−</motion.button>
+          <CalcKey onPress={pressDigit['4']} className={numBtn}>4</CalcKey>
+          <CalcKey onPress={pressDigit['5']} className={numBtn}>5</CalcKey>
+          <CalcKey onPress={pressDigit['6']} className={numBtn}>6</CalcKey>
+          <CalcKey onPress={pressOp['-']} className={opBtn}>−</CalcKey>
 
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('1')} className={numBtn}>1</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('2')} className={numBtn}>2</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('3')} className={numBtn}>3</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendOperator('+')} className={opBtn}>+</motion.button>
+          <CalcKey onPress={pressDigit['1']} className={numBtn}>1</CalcKey>
+          <CalcKey onPress={pressDigit['2']} className={numBtn}>2</CalcKey>
+          <CalcKey onPress={pressDigit['3']} className={numBtn}>3</CalcKey>
+          <CalcKey onPress={pressOp['+']} className={opBtn}>+</CalcKey>
 
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('00')} className={numBtn}>00</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('0')} className={numBtn}>0</motion.button>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.90 }} type="button" onClick={() => appendDigit('.')} className={numBtn}>.</motion.button>
-          <motion.button
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.90 }}
-            type="button"
-            onClick={handleEquals}
-            className={`${circleBase} border border-white/30 bg-gradient-to-br from-[#FF9933] to-[#138808] text-3xl font-bold text-white shadow-[0_6px_22px_rgba(255,153,51,0.38)]`}
+          <CalcKey onPress={pressDigit['00']} className={numBtn}>00</CalcKey>
+          <CalcKey onPress={pressDigit['0']} className={numBtn}>0</CalcKey>
+          <CalcKey onPress={pressDigit['.']} className={numBtn}>.</CalcKey>
+          <CalcKey
+            onPress={handleEquals}
+            ariaLabel="Equals"
+            className={`${circleBase} border border-white/30 bg-gradient-to-br from-[#FF9933] to-[#138808] text-3xl font-bold text-white shadow-[0_6px_20px_rgba(255,153,51,0.34)] active:brightness-95`}
           >
             =
-          </motion.button>
+          </CalcKey>
         </div>
 
         {/* Floating AI Assistant Button at Bottom-Right (no Login button here!) */}
