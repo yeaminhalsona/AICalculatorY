@@ -1,7 +1,12 @@
+import { Capacitor } from '@capacitor/core';
 import type { AIChatMessage, AIStatusResponse } from './types';
 import type { AILanguage, ScreenContextSnapshot } from './screenContext';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const PROD_WEB_API = 'https://ai-calculator-y.vercel.app';
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (Capacitor.isNativePlatform() ? PROD_WEB_API : '')
+).replace(/\/$/, '');
 
 export async function fetchAIStatus(): Promise<AIStatusResponse> {
   const res = await fetch(`${API_BASE}/api/ai/status`);

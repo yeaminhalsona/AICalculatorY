@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppProvider, useAppState } from './hooks/useAppState';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { useSeo } from './hooks/useSeo';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
@@ -33,11 +34,32 @@ import { SettingsPage } from './pages/SettingsPage';
 import { AboutPage } from './pages/AboutPage';
 
 function AppShell() {
-  const { route, navigate, setSearchOpen, setMobileMenuOpen } = useAppState();
+  const { route, navigate, searchOpen, mobileMenuOpen, setSearchOpen, setMobileMenuOpen } = useAppState();
   const { user } = useAuth();
   const [booting, setBooting] = useState(true);
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   useSeo(route);
+
+  useEffect(() => {
+    const goOnline = () => setIsOffline(false);
+    const goOffline = () => setIsOffline(true);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  useAndroidBackButton({
+    route,
+    searchOpen,
+    mobileMenuOpen,
+    onCloseSearch: () => setSearchOpen(false),
+    onCloseMenu: () => setMobileMenuOpen(false),
+    onNavigateHome: () => navigate('home'),
+  });
 
   // Allow direct deep-linking from sitemap / search results (e.g. /?page=finance)
   useEffect(() => {
@@ -162,6 +184,11 @@ function AppShell() {
   return (
     <>
       <LoadingScreen visible={booting} />
+      {isOffline && (
+        <div className="fixed inset-x-0 top-0 z-[110] bg-amber-600 px-4 py-1.5 text-center text-xs font-semibold text-white shadow">
+          You are offline — local calculators work normally; AI &amp; live currency require internet.
+        </div>
+      )}
       <DashboardLayout>{renderPage()}</DashboardLayout>
       <GlobalSearchModal />
       <FloatingAIAssistant />

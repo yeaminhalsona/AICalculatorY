@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
 import {
   AlertCircle,
   Bot,
@@ -51,6 +52,13 @@ export function FloatingAIAssistant() {
 
   const [isOpen, setIsOpen] = useState(() => {
     try {
+      // Mobile screens and native Android app: ALWAYS start closed
+      if (Capacitor.isNativePlatform()) return false;
+      const isDesktop =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(min-width: 1024px)').matches;
+      if (!isDesktop) return false;
+      // Desktop / large laptop: open by default unless dismissed in this session
       return window.sessionStorage.getItem(POPUP_DISMISSED_KEY) !== 'true';
     } catch {
       return false;
