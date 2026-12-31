@@ -124,15 +124,17 @@ export function getSuggestedQuestions(route: RouteId): string[] {
 }
 
 /**
- * Privacy-safe DOM context reader scoped strictly to `<main>`.
- * NEVER captures screenshots, passwords, hidden fields, or API keys.
+ * Privacy-safe DOM context reader scoped strictly to a target container
+ * (defaults to `<main>`). NEVER captures screenshots, passwords, hidden fields,
+ * API keys, or AI assistant overlay DOM.
  */
 export function captureScreenContext(
   route: RouteId,
   activeSubTab?: string | null,
+  rootEl?: HTMLElement | null,
 ): ScreenContextSnapshot {
   const pageName = getPageDisplayName(route);
-  const main = document.querySelector('main');
+  const main = rootEl ?? document.querySelector('main');
   if (!main) {
     return {
       route,
@@ -145,16 +147,26 @@ export function captureScreenContext(
   }
 
   const headings = Array.from(main.querySelectorAll('h1, h2, h3'))
+    .filter((el) => !el.closest('[data-ai-overlay="true"], [role="dialog"]'))
     .map((el) => el.textContent?.trim() ?? '')
     .filter(Boolean);
-  const activeHeading = headings.slice(0, 2).join(' — ') || pageName;
+  const activeHeading = headings.slice(0, 3).join(' — ') || pageName;
 
-  // Collect visible, non-sensitive input labels and values inside <main>
+  // Detect active calculator tab / operation button inside the container
+  const activeTabEl = main.querySelector(
+    '[aria-pressed="true"], [aria-selected="true"], [data-active="true"]',
+  );
+  const detectedSubTab = activeSubTab || activeTabEl?.textContent?.trim() || null;
+
+  // Collect visible, non-sensitive input labels and values (supports Matrix cells & forms)
   const visibleFields: string[] = [];
-  const controls = Array.from(main.querySelectorAll('input, select, textarea')).slice(0, 14);
+  const controls = Array.from(main.querySelectorAll('input, select, textarea')).slice(0, 36);
 
-  for (const el of controls) {
-    if (el.closest('[data-ai-ignore="true"]')) continue;
+  for (let i = 0; i < controls.length; i += 1) {
+    const el = controls[i];
+    if (el.closest('[data-ai-ignore="true"], [data-ai-overlay="true"], [role="dialog"]')) {
+      continue;
+    }
     const htmlEl = el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (htmlEl instanceof HTMLInputElement) {
       if (
@@ -167,9 +179,14 @@ export function captureScreenContext(
       }
     }
 
+    const id = htmlEl.getAttribute('id');
+    const forLabel = id ? main.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent?.trim() : '';
     const aria = htmlEl.getAttribute('aria-label');
-    const prevLabel = htmlEl.parentElement?.querySelector('label')?.textContent?.trim();
-    const label = aria || prevLabel || htmlEl.getAttribute('placeholder') || 'Field';
+    const parentLabel = htmlEl.parentElement?.querySelector('label')?.textContent?.trim();
+    const grandParentLabel =
+      htmlEl.parentElement?.parentElement?.querySelector('label')?.textContent?.trim();
+    const label =
+      aria || forLabel || parentLabel || grandParentLabel || htmlEl.getAttribute('placeholder') || `Field ${i + 1}`;
 
     let val = '';
     if (htmlEl instanceof HTMLSelectElement) {
@@ -180,33 +197,32 @@ export function captureScreenContext(
       val = htmlEl.value?.trim() || '';
     }
 
-    // Truncate long free-text inputs for privacy & prompt hygiene
-    if (val.length > 80) {
-      val = `${val.slice(0, 80)}…`;
+    if (val.length > 100) {
+      val = `${val.slice(0, 100)}…`;
     }
 
     if (val) {
       visibleFields.push(`${label}: ${val}`);
-    } else if (label !== 'Field') {
+    } else if (!label.startsWith('Field ')) {
       visibleFields.push(`${label} (empty)`);
     }
   }
 
-  // Extract concise visible text summary (formulas, result cards, headings)
+  // Extract concise visible text summary (formulas, intermediate values, matrix outputs, results)
   const rawText = (main as HTMLElement).innerText || '';
   const cleanedLines = rawText
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => l.length > 0 && l.length < 180);
+    .filter((l) => l.length > 0 && l.length < 220);
 
-  const visibleSummary = cleanedLines.slice(0, 32).join(' | ').slice(0, 1400);
+  const visibleSummary = cleanedLines.slice(0, 60).join(' | ').slice(0, 2200);
 
   return {
     route,
     pageName,
     activeHeading,
-    activeSubTab,
-    visibleFields: visibleFields.slice(0, 12),
+    activeSubTab: detectedSubTab,
+    visibleFields: visibleFields.slice(0, 28),
     visibleSummary,
   };
 }

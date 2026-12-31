@@ -59,10 +59,12 @@ export function CalcFusionAIPage({
   hideExamples = false,
   androidScreenContext = null,
   onClose,
+  onRefreshContext,
 }: {
   hideExamples?: boolean;
   androidScreenContext?: ScreenContextSnapshot | null;
   onClose?: () => void;
+  onRefreshContext?: () => ScreenContextSnapshot;
 } = {}) {
   const { copyWithFeedback } = useAppState();
   const [aiLanguage, setAiLanguage] = useState<AILanguage>('English');
@@ -164,6 +166,109 @@ export function CalcFusionAIPage({
     await copyWithFeedback(text, 'Copied AI response');
     setCopiedId(id);
     window.setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  /**
+   * Isolated "Explain This Screen" request for Android.
+   * Reads fresh calculator context and sends ONLY that context (NOT previous chat messages)
+   * so Gemini always explains the active calculator's real inputs, formula, and result.
+   */
+  const handleExplainScreen = async () => {
+    if (isSending || !activeConversation) return;
+    const ctx = onRefreshContext ? onRefreshContext() : androidScreenContext;
+    if (!ctx) return;
+
+    const fieldBlock =
+      ctx.visibleFields.length > 0
+        ? ctx.visibleFields.join('\n')
+        : 'No filled input fields detected yet.';
+    const summaryBlock = ctx.visibleSummary || 'No calculated result detected yet.';
+
+    const displayLabel = `Explain ${ctx.pageName}${ctx.activeSubTab ? ` (${ctx.activeSubTab})` : ''} in ${aiLanguage}`;
+    const isolatedPrompt = [
+      `You are explaining the ACTIVE CALCULATOR SCREEN in AI Calculator Y. Do NOT explain this chat conversation or unrelated previous messages.`,
+      `Language: ${aiLanguage} (respond strictly in ${aiLanguage}, keeping math symbols/LaTeX clean).`,
+      `Active Calculator: ${ctx.pageName}`,
+      `Active Heading: ${ctx.activeHeading}`,
+      ctx.activeSubTab ? `Selected Operation / Mode: ${ctx.activeSubTab}` : '',
+      `\nActual Input Values Entered by User:\n${fieldBlock}`,
+      `\nVisible Screen Content & Result:\n${summaryBlock}`,
+      `\nInstructions:`,
+      `1. Clearly state the active calculator and selected operation.`,
+      `2. Show the exact mathematical formula used using LaTeX ($...$ or $$...$$).`,
+      `3. Substitute the user's ACTUAL input values into the formula.`,
+      `4. Show every intermediate calculation in clear numbered steps. For matrices, explicitly show how each element is calculated. For EMI/finance/tax/unit/scientific, show each arithmetic step.`,
+      `5. Highlight the Final Answer clearly.`,
+      `6. Only if no actual inputs or results exist on screen, explain how to use this specific calculator.`,
+      `7. Never give unrelated generic examples when actual calculation data is available.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const userMsg: AIChatMessage = {
+      id: `msg_u_${Date.now()}`,
+      role: 'user',
+      text: displayLabel,
+      timestamp: Date.now(),
+    };
+    const targetId = activeConversation.id;
+    const nextMessages = [...activeConversation.messages, userMsg];
+
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === targetId
+          ? {
+              ...c,
+              title: c.messages.length === 0 ? deriveConversationTitle(displayLabel) : c.title,
+              messages: nextMessages,
+              updatedAt: Date.now(),
+            }
+          : c,
+      ),
+    );
+    setIsSending(true);
+
+    try {
+      // Isolated single-turn call: do NOT pass prior chat history!
+      const isolatedTurn: AIChatMessage[] = [
+        { ...userMsg, text: isolatedPrompt },
+      ];
+      const { reply } = await sendAIChat(isolatedTurn, {
+        screenContext: ctx,
+        language: aiLanguage,
+      });
+      const aiMsg: AIChatMessage = {
+        id: `msg_a_${Date.now()}`,
+        role: 'model',
+        text: reply,
+        timestamp: Date.now(),
+      };
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === targetId
+            ? { ...c, messages: [...c.messages, aiMsg], updatedAt: Date.now() }
+            : c,
+        ),
+      );
+    } catch (err) {
+      const errText =
+        err instanceof Error ? err.message : 'Something went wrong while calling Gemini API.';
+      const errMsg: AIChatMessage = {
+        id: `msg_e_${Date.now()}`,
+        role: 'model',
+        text: errText,
+        timestamp: Date.now(),
+      };
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === targetId
+            ? { ...c, messages: [...c.messages, errMsg], updatedAt: Date.now() }
+            : c,
+        ),
+      );
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleSend = async (overrideText?: string) => {
@@ -421,15 +526,12 @@ export function CalcFusionAIPage({
 
         {/* Android Explain This Screen & Language Toolbar (only rendered when androidScreenContext is supplied) */}
         {androidScreenContext && (
-          <div className="mx-4 mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 sm:mx-6">
+          <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 sm:mx-5">
             <button
               type="button"
               disabled={isSending}
-              onClick={() => {
-                const prompt = `Explain this calculator screen (${androidScreenContext.pageName}) in simple step-by-step ${aiLanguage}: its purpose, visible input fields, entered values, current result, and relevant formula. If no calculation has been performed yet, explain what this calculator does and how to use it.`;
-                void handleSend(prompt);
-              }}
-              className="accent-gradient inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white shadow transition hover:brightness-110 disabled:opacity-50"
+              onClick={() => void handleExplainScreen()}
+              className="accent-gradient inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white shadow transition hover:brightness-110 disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Explain This Screen

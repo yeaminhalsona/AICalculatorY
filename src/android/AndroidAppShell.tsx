@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useDragControls } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -158,9 +158,14 @@ export function AndroidAppShell() {
   const [aiOpen, setAiOpen] = useState(false);
   const [featureSearch, setFeatureSearch] = useState('');
   const [capturedContext, setCapturedContext] = useState<ScreenContextSnapshot | null>(null);
+  const subViewRef = useRef<HTMLElement>(null);
+  const dragControls = useDragControls();
 
   // Native Android hardware/gesture back button handling:
-  // Always close AI Assistant overlay first without leaving the active calculator screen.
+  // 1) Close AI Assistant sheet first
+  // 2) Close menu if open
+  // 3) Return from any individual calculator directly to main Calculator screen
+  // 4) Exit only when already on main Calculator screen
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const handlePromise = CapApp.addListener('backButton', () => {
@@ -299,38 +304,57 @@ export function AndroidAppShell() {
     );
   }, [featureSearch]);
 
-  const openAIWithCurrentContext = useCallback(() => {
+  const captureCurrentScreenContext = useCallback((): ScreenContextSnapshot => {
+    const currentCalc = calcRef.current;
     if (view === 'calc') {
+      const evalCheck =
+        currentCalc.expression &&
+        currentCalc.expression !== '0' &&
+        !CALC_OPERATORS.has(currentCalc.expression[currentCalc.expression.length - 1])
+          ? evaluateExpression(currentCalc.expression.trim())
+          : null;
+      const computedResult =
+        evalCheck && evalCheck.ok
+          ? formatNumberDisplay(evalCheck.value, preferences.decimalPrecision, preferences.thousandsSeparator)
+          : null;
       const fields = [
-        `Current Expression: ${expression}`,
-        ...(lastSubmitted ? [`Last Evaluated: ${lastSubmitted}`] : []),
-        ...(livePreview ? [`Live Result Preview: ${livePreview}`] : []),
-        ...(errorMsg ? [`Error Shown: ${errorMsg}`] : []),
+        `Current Expression: ${currentCalc.expression}`,
+        ...(currentCalc.lastSubmitted ? [`Last Evaluated Expression: ${currentCalc.lastSubmitted}`] : []),
+        ...(computedResult ? [`Calculated Result: ${computedResult}`] : []),
+        ...(currentCalc.errorMsg ? [`Error Shown: ${currentCalc.errorMsg}`] : []),
       ];
-      setCapturedContext({
+      return {
         route: 'basic',
         pageName: 'Standard Calculator (Android)',
-        activeHeading: 'Standard Calculator',
+        activeHeading: 'Standard Arithmetic Calculator',
+        activeSubTab: 'Standard Arithmetic',
         visibleFields: fields,
-        visibleSummary: `Standard arithmetic calculator with AC, %, Backspace, ÷, ×, −, +, 00, decimal, and =. ${fields.join(' | ')}`,
-      });
-    } else if (view !== 'more' && view !== 'ai') {
-      const snap = captureScreenContext(view);
-      setCapturedContext({
+        visibleSummary: `Standard arithmetic calculator supporting AC, %, Backspace, ÷, ×, −, +, 00, decimal, and =. ${fields.join(' | ')}`,
+      };
+    }
+
+    if (view !== 'more' && view !== 'ai') {
+      const snap = captureScreenContext(view, null, subViewRef.current);
+      return {
         ...snap,
         pageName: getPageDisplayName(view),
-      });
-    } else {
-      setCapturedContext({
-        route: 'home',
-        pageName: 'AI Calculator Y (Android)',
-        activeHeading: 'All Calculators',
-        visibleFields: [],
-        visibleSummary: 'Android app with 14 calculator categories and Gemini AI assistant.',
-      });
+      };
     }
+
+    return {
+      route: 'home',
+      pageName: 'AI Calculator Y (Android)',
+      activeHeading: 'All Calculators Hub',
+      activeSubTab: 'More Calculators',
+      visibleFields: [],
+      visibleSummary: 'Android app hub showing all 14 calculator categories.',
+    };
+  }, [view, preferences.decimalPrecision, preferences.thousandsSeparator]);
+
+  const openAIWithCurrentContext = useCallback(() => {
+    setCapturedContext(captureCurrentScreenContext());
     setAiOpen(true);
-  }, [view, expression, lastSubmitted, livePreview, errorMsg]);
+  }, [captureCurrentScreenContext]);
 
   const renderSubView = () => {
     switch (view) {
@@ -360,27 +384,70 @@ export function AndroidAppShell() {
   const renderAIOverlay = () => (
     <AnimatePresence>
       {aiOpen && (
-        <motion.div
-          key="android-ai-overlay"
-          initial={{ opacity: 0, y: 28, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 32, scale: 0.97 }}
-          transition={{ duration: 0.22, ease: 'easeOut' }}
-          className={`fixed inset-0 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
-            isDark ? 'dark bg-[#060918] text-slate-100' : 'bg-[#F5F7FA] text-[#172033]'
-          }`}
+        <div
+          key="android-ai-overlay-root"
+          data-ai-overlay="true"
+          className="fixed inset-0 z-50 flex flex-col justify-end"
           role="dialog"
           aria-modal="true"
           aria-label="AI Assistant"
         >
-          <div className="min-h-0 flex-1">
-            <CalcFusionAIPage
-              hideExamples
-              androidScreenContext={capturedContext}
-              onClose={() => setAiOpen(false)}
-            />
-          </div>
-        </motion.div>
+          {/* Subtle translucent backdrop so the active calculator stays visible behind */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setAiOpen(false)}
+            className="absolute inset-0 bg-black/25 backdrop-blur-[2px]"
+          />
+
+          {/* Compact draggable floating bottom sheet (~68% screen height) */}
+          <motion.div
+            initial={{ opacity: 0, y: '100%' }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: '100%' }}
+            transition={{ type: 'spring', stiffness: 320, damping: 32, mass: 0.85 }}
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 320 }}
+            dragElastic={{ top: 0.05, bottom: 0.25 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 100 || info.velocity.y > 480) {
+                setAiOpen(false);
+              }
+            }}
+            className={`relative z-10 flex h-[68dvh] max-h-[700px] min-h-[380px] w-full flex-col overflow-hidden rounded-t-3xl border-t pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl ${
+              isDark
+                ? 'dark border-white/15 bg-[#060918]/92 text-slate-100'
+                : 'border-slate-200/90 bg-white/94 text-[#172033]'
+            }`}
+          >
+            {/* Draggable top handle */}
+            <div
+              onPointerDown={(e) => dragControls.start(e)}
+              className="flex shrink-0 cursor-grab items-center justify-center py-2.5 active:cursor-grabbing"
+              style={{ touchAction: 'none' }}
+              aria-label="Drag to close AI Assistant"
+            >
+              <span
+                className={`h-1.5 w-12 rounded-full ${
+                  isDark ? 'bg-white/25' : 'bg-slate-300'
+                }`}
+              />
+            </div>
+
+            <div className="min-h-0 flex-1">
+              <CalcFusionAIPage
+                hideExamples
+                androidScreenContext={capturedContext}
+                onRefreshContext={captureCurrentScreenContext}
+                onClose={() => setAiOpen(false)}
+              />
+            </div>
+          </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );
@@ -681,7 +748,7 @@ export function AndroidAppShell() {
           <LayoutGrid className="h-5 w-5" />
         </button>
       </header>
-      <div className="p-3 sm:p-5">{renderSubView()}</div>
+      <main ref={subViewRef} className="p-3 sm:p-5">{renderSubView()}</main>
       {!aiOpen && (
         <motion.button
           type="button"
